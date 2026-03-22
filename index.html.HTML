@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HandWriter — Your Assignments, Your Style</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Syne:wght@400;600;700;800&family=Syne+Mono&display=swap');
+  :root {
+    --ink: #1a1a2e; --paper: #fdf8f0; --ruled: #c8d8e8;
+    --accent: #e63946; --gold: #f4a261; --muted: #8d99ae;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--ink); font-family:'Syne',sans-serif; min-height:100vh; color:var(--paper); overflow:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px); background-size:40px 40px; pointer-events:none; z-index:0; }
+
+  header { position:relative; z-index:10; padding:14px 24px; display:flex; align-items:center; gap:12px; border-bottom:1px solid rgba(255,255,255,.08); background:rgba(26,26,46,.95); backdrop-filter:blur(10px); height:58px; }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-icon { width:32px; height:32px; background:var(--accent); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:17px; }
+  .logo h1 { font-size:17px; font-weight:800; letter-spacing:-0.5px; }
+  .header-center { flex:1; display:flex; justify-content:center; gap:6px; }
+  .tab-btn { padding:6px 14px; border-radius:7px; border:1px solid rgba(255,255,255,.1); background:transparent; color:var(--muted); font-family:'Syne',sans-serif; font-size:12px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .tab-btn.active { background:rgba(255,255,255,.1); color:var(--paper); border-color:rgba(255,255,255,.2); }
+  .tab-btn:hover:not(.active) { color:var(--paper); background:rgba(255,255,255,.05); }
+  .badge { background:rgba(244,162,97,.15); border:1px solid rgba(244,162,97,.3); color:var(--gold); padding:3px 10px; border-radius:20px; font-size:11px; font-family:'Syne Mono',monospace; }
+
+  .app-layout { display:grid; grid-template-columns:330px 1fr; height:calc(100vh - 58px); position:relative; z-index:1; }
+
+  /* LEFT PANEL */
+  .left-panel { border-right:1px solid rgba(255,255,255,.08); overflow-y:auto; background:rgba(255,255,255,.01); }
+  .left-panel::-webkit-scrollbar { width:3px; }
+  .left-panel::-webkit-scrollbar-thumb { background:rgba(255,255,255,.07); border-radius:2px; }
+
+  .panel-tabs { display:flex; border-bottom:1px solid rgba(255,255,255,.08); position:sticky; top:0; z-index:5; background:rgba(26,26,46,.97); }
+  .panel-tab { flex:1; padding:11px 6px; text-align:center; font-size:10px; font-family:'Syne Mono',monospace; letter-spacing:1px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; transition:all .2s; text-transform:uppercase; }
+  .panel-tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+  .panel-tab:hover:not(.active) { color:var(--paper); }
+
+  .panel-section { padding:18px; display:none; flex-direction:column; gap:16px; }
+  .panel-section.active { display:flex; }
+
+  .section-label { font-size:10px; font-family:'Syne Mono',monospace; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-bottom:6px; }
+
+  .upload-zone { border:2px dashed rgba(255,255,255,.12); border-radius:12px; padding:24px 14px; text-align:center; cursor:pointer; transition:all .3s; position:relative; overflow:hidden; background:rgba(255,255,255,.02); }
+  .upload-zone:hover { border-color:var(--accent); background:rgba(230,57,70,.04); }
+  .upload-zone.dragover { border-color:var(--gold); transform:scale(1.01); }
+  .upload-zone.has-image { border-color:rgba(255,255,255,.2); padding:0; }
+  .upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .upload-icon { font-size:28px; margin-bottom:6px; }
+  .upload-zone h3 { font-size:13px; font-weight:700; margin-bottom:4px; }
+  .upload-zone p { font-size:11px; color:var(--muted); line-height:1.4; }
+  .upload-zone img { width:100%; border-radius:10px; max-height:180px; object-fit:cover; display:block; }
+  .img-overlay { position:absolute; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; border-radius:10px; opacity:0; transition:opacity .2s; font-size:12px; color:white; flex-direction:column; gap:4px; }
+  .upload-zone.has-image:hover .img-overlay { opacity:1; }
+
+  .btn { width:100%; padding:11px; border:none; border-radius:9px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; gap:7px; }
+  .btn-primary { background:var(--accent); color:white; }
+  .btn-primary:hover:not(:disabled) { background:#c1121f; transform:translateY(-1px); }
+  .btn-secondary { background:linear-gradient(135deg,#1d3557,#457b9d); color:white; }
+  .btn-secondary:hover:not(:disabled) { filter:brightness(1.15); transform:translateY(-1px); }
+  .btn-ghost { background:rgba(255,255,255,.06); color:var(--paper); border:1px solid rgba(255,255,255,.11); }
+  .btn-ghost:hover:not(:disabled) { background:rgba(255,255,255,.11); }
+  .btn-danger { background:rgba(230,57,70,.12); color:#f87171; border:1px solid rgba(230,57,70,.2); }
+  .btn-danger:hover:not(:disabled) { background:rgba(230,57,70,.22); }
+  .btn:disabled { opacity:.42; cursor:not-allowed; transform:none !important; }
+  .spinner { width:15px; height:15px; border:2px solid rgba(255,255,255,.3); border-top-color:white; border-radius:50%; animation:spin .7s linear infinite; display:none; }
+  .btn.loading .spinner { display:block; }
+  .btn.loading .btn-text { display:none; }
+
+  .style-card { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:11px; padding:13px; display:none; animation:fadeIn .4s ease; }
+  .style-card.visible { display:block; }
+  .style-card h4 { font-size:11px; font-weight:700; margin-bottom:11px; display:flex; align-items:center; gap:6px; }
+  .style-card h4::before { content:'✓'; background:#2d9a5f; color:white; width:15px; height:15px; border-radius:50%; font-size:8px; display:flex; align-items:center; justify-content:center; }
+  .style-props { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .style-prop { background:rgba(255,255,255,.05); border-radius:6px; padding:7px 9px; }
+  .style-prop .key { font-size:9px; color:var(--muted); font-family:'Syne Mono',monospace; margin-bottom:2px; }
+  .style-prop .val { font-size:12px; font-weight:600; color:var(--gold); }
+  .preview-text { margin-top:10px; padding:9px; background:rgba(253,248,240,.06); border-radius:6px; font-family:'Caveat',cursive; font-size:17px; color:var(--paper); letter-spacing:.5px; line-height:1.6; text-align:center; border-left:3px solid var(--accent); }
+
+  textarea { width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:11px; color:var(--paper); font-family:'Syne',sans-serif; font-size:12px; resize:vertical; min-height:110px; line-height:1.6; outline:none; transition:border-color .2s; }
+  textarea::placeholder { color:var(--muted); }
+  textarea:focus { border-color:rgba(230,57,70,.4); }
+
+  .control-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .control-row label { font-size:11px; color:var(--muted); white-space:nowrap; font-family:'Syne Mono',monospace; min-width:82px; }
+  .control-row input[type=range] { flex:1; accent-color:var(--accent); cursor:pointer; }
+  .val-display { font-family:'Syne Mono',monospace; font-size:10px; color:var(--gold); min-width:28px; text-align:right; }
+  select { flex:1; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.13); color:var(--paper); padding:6px 9px; border-radius:7px; font-family:'Syne',sans-serif; font-size:11px; cursor:pointer; outline:none; }
+
+  /* Page style grid */
+  .page-style-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .page-style-btn { aspect-ratio:3/4; border-radius:7px; border:2px solid rgba(255,255,255,.1); cursor:pointer; position:relative; overflow:hidden; transition:all .2s; }
+  .page-style-btn:hover { border-color:var(--gold); transform:translateY(-2px); }
+  .page-style-btn.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .page-style-btn .sname { position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,.6); color:white; font-size:8px; text-align:center; padding:3px; font-family:'Syne Mono',monospace; letter-spacing:.5px; text-transform:uppercase; }
+
+  .ps-ruled { background:#fdf8f0; }
+  .ps-ruled::before { content:''; position:absolute; inset:0; background-image:repeating-linear-gradient(transparent,transparent 7px,#c8d8e8 7px,#c8d8e8 8px); background-position:0 4px; }
+  .ps-ruled::after { content:''; position:absolute; top:0; left:13px; bottom:18px; width:1.5px; background:rgba(230,57,70,.4); }
+  .ps-plain { background:#fdf8f0; }
+  .ps-grid { background:#fdf8f0; }
+  .ps-grid::before { content:''; position:absolute; inset:0; background-image:linear-gradient(#c8d8e8 1px,transparent 1px),linear-gradient(90deg,#c8d8e8 1px,transparent 1px); background-size:8px 8px; }
+  .ps-dotted { background:#fdf8f0; }
+  .ps-dotted::before { content:''; position:absolute; inset:0; background-image:radial-gradient(circle,#aabcd0 1px,transparent 1px); background-size:8px 8px; background-position:4px 4px; }
+  .ps-yellow { background:#fef9c3; }
+  .ps-yellow::before { content:''; position:absolute; inset:0; background-image:repeating-linear-gradient(transparent,transparent 7px,#d4c87a 7px,#d4c87a 8px); background-position:0 4px; }
+  .ps-dark { background:#1e2030; }
+  .ps-dark::before { content:''; position:absolute; inset:0; background-image:repeating-linear-gradient(transparent,transparent 7px,rgba(100,120,160,.25) 7px,rgba(100,120,160,.25) 8px); background-position:0 4px; }
+
+  .margin-opts { display:flex; gap:7px; }
+  .margin-opt { flex:1; padding:7px 4px; border-radius:7px; border:1px solid rgba(255,255,255,.11); background:rgba(255,255,255,.04); color:var(--muted); font-family:'Syne',sans-serif; font-size:11px; text-align:center; cursor:pointer; transition:all .2s; }
+  .margin-opt.active { border-color:var(--accent); color:var(--paper); background:rgba(230,57,70,.1); }
+  .margin-opt:hover:not(.active) { color:var(--paper); background:rgba(255,255,255,.07); }
+
+  .color-swatches { display:flex; gap:7px; flex-wrap:wrap; }
+  .swatch { width:26px; height:26px; border-radius:5px; cursor:pointer; border:2px solid transparent; transition:all .2s; }
+  .swatch:hover { transform:scale(1.18); }
+  .swatch.active { border-color:var(--accent); }
+
+  .divider { height:1px; background:rgba(255,255,255,.06); }
+
+  /* RIGHT PANEL */
+  .right-panel { display:flex; flex-direction:column; background:#0f1420; overflow:hidden; }
+
+  .right-toolbar { padding:9px 18px; display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,.07); background:rgba(255,255,255,.02); flex-shrink:0; }
+  .right-toolbar h2 { font-size:13px; font-weight:700; }
+  .page-counter { font-family:'Syne Mono',monospace; font-size:11px; color:var(--muted); background:rgba(255,255,255,.06); padding:3px 9px; border-radius:5px; }
+  .spacer { flex:1; }
+  .btn-sm { padding:6px 13px; border-radius:7px; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; cursor:pointer; border:none; transition:all .2s; display:flex; align-items:center; gap:5px; }
+  .btn-add-page { background:rgba(45,154,95,.14); color:#4ade80; border:1px solid rgba(45,154,95,.28); }
+  .btn-add-page:hover { background:rgba(45,154,95,.24); }
+  .btn-del-page { background:rgba(230,57,70,.1); color:#f87171; border:1px solid rgba(230,57,70,.2); }
+  .btn-del-page:hover { background:rgba(230,57,70,.2); }
+  .btn-print-all { background:var(--gold); color:var(--ink); }
+  .btn-print-all:hover { filter:brightness(1.1); }
+
+  .pages-container { flex:1; overflow-y:auto; padding:28px; display:flex; flex-direction:column; align-items:center; gap:36px; }
+  .pages-container::-webkit-scrollbar { width:5px; }
+  .pages-container::-webkit-scrollbar-thumb { background:rgba(255,255,255,.09); border-radius:3px; }
+
+  .page-wrapper { position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; animation:pageAppear .4s cubic-bezier(.34,1.2,.64,1); }
+  @keyframes pageAppear { from{opacity:0;transform:translateY(20px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+
+  .page-nav { display:flex; align-items:center; gap:7px; }
+  .page-label-txt { font-family:'Syne Mono',monospace; font-size:11px; color:var(--muted); }
+  .page-nav-btn { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); color:var(--muted); padding:2px 9px; border-radius:5px; font-family:'Syne Mono',monospace; font-size:11px; cursor:pointer; transition:all .15s; }
+  .page-nav-btn:hover { background:rgba(255,255,255,.12); color:var(--paper); }
+  .page-del-btn { background:rgba(230,57,70,.1); border:1px solid rgba(230,57,70,.2); color:#f87171; padding:2px 9px; border-radius:5px; font-family:'Syne Mono',monospace; font-size:11px; cursor:pointer; transition:all .15s; }
+  .page-del-btn:hover { background:rgba(230,57,70,.2); }
+
+  /* A4 Paper */
+  .a4-paper { width:794px; min-height:1123px; position:relative; border-radius:3px; box-shadow:0 20px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04); overflow:hidden; transition:box-shadow .3s; }
+  .a4-paper:focus-within { box-shadow:0 20px 80px rgba(0,0,0,.6),0 0 0 2px rgba(244,162,97,.4); }
+
+  /* Paper backgrounds */
+  .a4-paper.style-ruled,.a4-paper.style-plain,.a4-paper.style-grid,.a4-paper.style-dotted { background:#fdf8f0; }
+  .a4-paper.style-yellow { background:#fef9c3; }
+  .a4-paper.style-dark { background:#1e2030; }
+
+  .paper-lines { position:absolute; inset:0; pointer-events:none; z-index:0; }
+  .a4-paper.style-ruled .paper-lines { background-image:repeating-linear-gradient(transparent,transparent 31px,#c8d8e8 31px,#c8d8e8 32px); background-position:0 72px; }
+  .a4-paper.style-grid .paper-lines { background-image:linear-gradient(#c8d8e8 1px,transparent 1px),linear-gradient(90deg,#c8d8e8 1px,transparent 1px); background-size:24px 24px; }
+  .a4-paper.style-dotted .paper-lines { background-image:radial-gradient(circle,#aabcd0 1.2px,transparent 1.2px); background-size:24px 24px; background-position:12px 12px; }
+  .a4-paper.style-yellow .paper-lines { background-image:repeating-linear-gradient(transparent,transparent 31px,#d4c87a 31px,#d4c87a 32px); background-position:0 72px; }
+  .a4-paper.style-dark .paper-lines { background-image:repeating-linear-gradient(transparent,transparent 31px,rgba(100,120,160,.18) 31px,rgba(100,120,160,.18) 32px); background-position:0 72px; }
+
+  .paper-margin { position:absolute; top:0; bottom:0; pointer-events:none; z-index:1; width:2px; }
+  .margin-left .paper-margin { left:90px; background:rgba(230,57,70,.28); }
+  .margin-right .paper-margin { right:70px; background:rgba(230,57,70,.28); }
+  .margin-none .paper-margin { display:none; }
+
+  .paper-holes { position:absolute; left:18px; top:0; bottom:0; z-index:2; pointer-events:none; }
+  .hole { position:absolute; left:0; width:20px; height:20px; border-radius:50%; background:#0f1420; }
+  .style-dark .hole { background:#060810; }
+
+  .paper-content { position:relative; z-index:3; padding:72px 80px 60px 110px; min-height:1123px; outline:none; }
+  .margin-right .paper-content { padding:72px 100px 60px 80px; }
+  .margin-none .paper-content { padding:58px 60px 60px 60px; }
+
+  .handwritten-output { font-family:'Caveat',cursive; color:#1a1a2e; line-height:32px; word-wrap:break-word; white-space:pre-wrap; min-height:100%; outline:none; }
+  .a4-paper.style-dark .handwritten-output { color:#c8d8f0; }
+
+  .paper-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:700px; gap:10px; opacity:.2; font-family:'Caveat',cursive; font-size:19px; color:#888; text-align:center; pointer-events:none; }
+
+  .page-number { position:absolute; bottom:20px; right:26px; font-family:'Syne Mono',monospace; font-size:10px; color:rgba(100,100,130,.45); z-index:4; }
+  .a4-paper.style-dark .page-number { color:rgba(180,180,220,.28); }
+
+  /* Thumbnails */
+  .thumb-item { display:flex; align-items:center; gap:9px; padding:7px 9px; border-radius:7px; cursor:pointer; transition:all .15s; border:1px solid rgba(255,255,255,.07); background:rgba(255,255,255,.03); }
+  .thumb-item:hover { background:rgba(255,255,255,.08); }
+  .thumb-item.current { border-color:var(--accent); background:rgba(230,57,70,.07); }
+  .thumb-mini { width:28px; height:38px; border-radius:3px; flex-shrink:0; border:1px solid rgba(255,255,255,.12); }
+
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+
+  .toast { position:fixed; bottom:20px; right:20px; background:#2d9a5f; color:white; padding:9px 16px; border-radius:8px; font-size:12px; font-weight:600; transform:translateY(60px); transition:transform .3s cubic-bezier(.34,1.56,.64,1); z-index:9999; display:flex; align-items:center; gap:6px; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .toast.show { transform:translateY(0); }
+  .toast.error { background:var(--accent); }
+
+  @media print {
+    body { background:white; overflow:visible; }
+    body::before { display:none; }
+    header,.left-panel,.right-toolbar,.page-nav { display:none !important; }
+    .right-panel { overflow:visible; background:white; }
+    .pages-container { padding:0; gap:0; overflow:visible; background:white; }
+    .page-wrapper { break-after:page; }
+    .a4-paper { box-shadow:none; width:210mm; min-height:297mm; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">✍️</div>
+    <h1>HandWriter</h1>
+  </div>
+  <div class="header-center">
+    <button class="tab-btn active" onclick="switchPanel('write',this,'write')">✏️ Write</button>
+    <button class="tab-btn" onclick="switchPanel('style',this,'style')">🎨 Style</button>
+    <button class="tab-btn" onclick="switchPanel('pages',this,'pages')">📄 Pages</button>
+  </div>
+  <div class="badge">AI Powered</div>
+</header>
+
+<div class="app-layout">
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-tabs" id="panelTabs">
+      <div class="panel-tab active" data-panel="write" onclick="switchPanel('write',this)">Write</div>
+      <div class="panel-tab" data-panel="style" onclick="switchPanel('style',this)">Style</div>
+      <div class="panel-tab" data-panel="pages" onclick="switchPanel('pages',this)">Pages</div>
+    </div>
+
+    <!-- WRITE -->
+    <div class="panel-section active" id="panel-write">
+      <div>
+        <div class="section-label">📷 Handwriting Sample</div>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept="image/*">
+          <div class="upload-icon">📷</div>
+          <h3>Upload handwriting photo</h3>
+          <p>AI will analyze your style<br>and match it automatically</p>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="analyzeBtn" disabled>
+        <div class="spinner"></div><span class="btn-text">🔍 Analyze Handwriting</span>
+      </button>
+      <div class="style-card" id="styleCard">
+        <h4>Style Detected</h4>
+        <div class="style-props">
+          <div class="style-prop"><div class="key">SIZE</div><div class="val" id="propSize">—</div></div>
+          <div class="style-prop"><div class="key">SLANT</div><div class="val" id="propSlant">—</div></div>
+          <div class="style-prop"><div class="key">SPACING</div><div class="val" id="propSpacing">—</div></div>
+          <div class="style-prop"><div class="key">STYLE</div><div class="val" id="propStyle">—</div></div>
+        </div>
+        <div class="preview-text" id="previewText">Preview text</div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <div class="section-label">📝 Assignment Text</div>
+        <textarea id="assignmentText" placeholder="Paste your full assignment here...&#10;&#10;Long text will auto-split across multiple pages!" rows="7"></textarea>
+      </div>
+      <button class="btn btn-secondary" id="generateBtn" disabled>
+        <div class="spinner"></div><span class="btn-text">📝 Write on Pages</span>
+      </button>
+    </div>
+
+    <!-- STYLE -->
+    <div class="panel-section" id="panel-style">
+      <div>
+        <div class="section-label">📄 Page Style</div>
+        <div class="page-style-grid">
+          <div class="page-style-btn ps-ruled active" onclick="setPageStyle('ruled',this)"><div class="sname">Ruled</div></div>
+          <div class="page-style-btn ps-plain" onclick="setPageStyle('plain',this)"><div class="sname">Plain</div></div>
+          <div class="page-style-btn ps-grid" onclick="setPageStyle('grid',this)"><div class="sname">Grid</div></div>
+          <div class="page-style-btn ps-dotted" onclick="setPageStyle('dotted',this)"><div class="sname">Dotted</div></div>
+          <div class="page-style-btn ps-yellow" onclick="setPageStyle('yellow',this)"><div class="sname">Yellow</div></div>
+          <div class="page-style-btn ps-dark" onclick="setPageStyle('dark',this)"><div class="sname" style="color:rgba(255,255,255,.7)">Dark</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="section-label">📏 Margin Line</div>
+        <div class="margin-opts">
+          <div class="margin-opt active" onclick="setMargin('left',this)">← Left</div>
+          <div class="margin-opt" onclick="setMargin('right',this)">Right →</div>
+          <div class="margin-opt" onclick="setMargin('none',this)">None</div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <div class="section-label">🖊️ Font</div>
+        <div class="control-row" style="margin-bottom:8px">
+          <label>Style</label>
+          <select id="fontStyle" onchange="updateAllPages()">
+            <option value="'Caveat',cursive">Caveat</option>
+            <option value="'Patrick Hand',cursive">Patrick Hand</option>
+            <option value="'Indie Flower',cursive">Indie Flower</option>
+            <option value="'Kalam',cursive">Kalam</option>
+            <option value="'Permanent Marker',cursive">Permanent Marker</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label>Size</label>
+          <input type="range" id="fontSize" min="14" max="28" value="20" oninput="onSlider('fontSizeVal',this,'px');updateAllPages()">
+          <span class="val-display" id="fontSizeVal">20px</span>
+        </div>
+        <div class="control-row">
+          <label>Spacing</label>
+          <input type="range" id="letterSpacing" min="0" max="5" value="1" step="0.5" oninput="onSlider('letterSpacingVal',this,'px');updateAllPages()">
+          <span class="val-display" id="letterSpacingVal">1px</span>
+        </div>
+        <div class="control-row">
+          <label>Line Height</label>
+          <input type="range" id="lineHeight" min="28" max="40" value="32" oninput="onSlider('lineHeightVal',this,'px');updateAllPages()">
+          <span class="val-display" id="lineHeightVal">32px</span>
+        </div>
+        <div class="control-row">
+          <label>Tilt Effect</label>
+          <input type="range" id="tiltRange" min="0" max="3" value="1" step="0.5" oninput="onSlider('tiltVal',this,'°')">
+          <span class="val-display" id="tiltVal">1°</span>
+        </div>
+      </div>
+      <div>
+        <div class="section-label">🎨 Ink Color</div>
+        <div class="color-swatches">
+          <div class="swatch active" style="background:#1a1a2e" onclick="setInk('#1a1a2e',this)" title="Dark Blue"></div>
+          <div class="swatch" style="background:#000000" onclick="setInk('#000000',this)" title="Black"></div>
+          <div class="swatch" style="background:#0d47a1" onclick="setInk('#0d47a1',this)" title="Ball Pen Blue"></div>
+          <div class="swatch" style="background:#1a237e" onclick="setInk('#1a237e',this)" title="Royal Blue"></div>
+          <div class="swatch" style="background:#1b5e20" onclick="setInk('#1b5e20',this)" title="Green"></div>
+          <div class="swatch" style="background:#880e4f" onclick="setInk('#880e4f',this)" title="Red"></div>
+          <div class="swatch" style="background:#4a148c" onclick="setInk('#4a148c',this)" title="Purple"></div>
+          <div class="swatch" style="background:#c8d8f0;border:1px solid rgba(255,255,255,.15)" onclick="setInk('#c8d8f0',this)" title="Light"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGES -->
+    <div class="panel-section" id="panel-pages">
+      <div>
+        <div class="section-label">📑 Manage Pages</div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <button class="btn btn-ghost" onclick="addPage()">➕ Add Blank Page</button>
+          <button class="btn btn-ghost" onclick="dupPage()">📋 Duplicate Current Page</button>
+          <button class="btn btn-ghost" onclick="clearCurPage()">🗑 Clear Current Page</button>
+          <button class="btn btn-danger" onclick="delCurPage()">❌ Delete Current Page</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <div class="section-label">📄 All Pages</div>
+        <div id="thumbsContainer" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <div class="section-label">🔢 Page Numbers</div>
+        <div class="margin-opts">
+          <div class="margin-opt active" onclick="setPageNums(true,this)">Show</div>
+          <div class="margin-opt" onclick="setPageNums(false,this)">Hide</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="window.print()" style="margin-top:4px">🖨️ Print / Save PDF</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="right-toolbar">
+      <h2>📄 Pages</h2>
+      <div class="page-counter" id="pageCounter">1 page</div>
+      <div class="spacer"></div>
+      <button class="btn-sm btn-add-page" onclick="addPage()">➕ Add Page</button>
+      <button class="btn-sm btn-del-page" onclick="delCurPage()">🗑 Delete</button>
+      <button class="btn-sm btn-print-all" onclick="window.print()">🖨️ Print All</button>
+    </div>
+    <div class="pages-container" id="pagesContainer"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Load extra fonts
+const fl = document.createElement('link');
+fl.rel = 'stylesheet';
+fl.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Indie+Flower&family=Kalam&family=Permanent+Marker&display=swap';
+document.head.appendChild(fl);
+
+// ===== STATE =====
+let pages = [];
+let pidCounter = 0;
+let curPageStyle = 'ruled';
+let curMargin = 'left';
+let curInk = '#1a1a2e';
+let showPNums = true;
+let activePage = null;
+let imgBase64 = null;
+
+// ===== BOOT =====
+addPage();
+renderThumbs();
+
+// ===== PANEL SWITCH =====
+function switchPanel(name, el) {
+  document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  const tab = document.querySelector(`.panel-tab[data-panel="${name}"]`);
+  if (tab) tab.classList.add('active');
+  const sec = document.getElementById('panel-' + name);
+  if (sec) sec.classList.add('active');
+  if (el && el.classList.contains('tab-btn')) el.classList.add('active');
+}
+
+// ===== UPLOAD =====
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const generateBtn = document.getElementById('generateBtn');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  const r = new FileReader();
+  r.onload = ev => {
+    imgBase64 = ev.target.result.split(',')[1];
+    uploadZone.classList.add('has-image');
+    uploadZone.innerHTML = `<input type="file" id="fileInput" accept="image/*"><img src="${ev.target.result}" alt="Sample"><div class="img-overlay">🔄<span>Change</span></div>`;
+    document.getElementById('fileInput').addEventListener('change', e2 => { if (e2.target.files[0]) handleFile(e2.target.files[0]); });
+    analyzeBtn.disabled = false;
+    showToast('✅ Image uploaded!');
+  };
+  r.readAsDataURL(file);
+}
+
+// ===== ANALYZE =====
+analyzeBtn.addEventListener('click', async () => {
+  if (!imgBase64) return;
+  analyzeBtn.classList.add('loading'); analyzeBtn.disabled = true;
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514", max_tokens: 1000,
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imgBase64 } },
+          { type: "text", text: `Analyze this handwriting. Return ONLY JSON no backticks: {"size":"Small|Medium|Large","slant":"Left Slant|Upright|Right Slant","spacing":"Tight|Normal|Wide","style":"Print|Cursive|Mixed","fontSize":18,"letterSpacing":1,"lineHeight":32,"description":"short 10 word description"}` }
+        ]}]
+      })
+    });
+    const d = await res.json();
+    const s = JSON.parse(d.content.map(b=>b.text||'').join('').replace(/```json|```/g,'').trim());
+    document.getElementById('propSize').textContent = s.size;
+    document.getElementById('propSlant').textContent = s.slant;
+    document.getElementById('propSpacing').textContent = s.spacing;
+    document.getElementById('propStyle').textContent = s.style;
+    document.getElementById('previewText').textContent = s.description || 'Style detected!';
+    document.getElementById('fontSize').value = s.fontSize;
+    document.getElementById('fontSizeVal').textContent = s.fontSize + 'px';
+    document.getElementById('letterSpacing').value = s.letterSpacing;
+    document.getElementById('letterSpacingVal').textContent = s.letterSpacing + 'px';
+    document.getElementById('lineHeight').value = s.lineHeight;
+    document.getElementById('lineHeightVal').textContent = s.lineHeight + 'px';
+    document.getElementById('styleCard').classList.add('visible');
+    generateBtn.disabled = false;
+    updateAllPages();
+    showToast('🎉 Style analyzed!');
+  } catch(e) {
+    document.getElementById('styleCard').classList.add('visible');
+    ['propSize','propSlant','propSpacing','propStyle'].forEach((id,i)=>document.getElementById(id).textContent=['Medium','Upright','Normal','Mixed'][i]);
+    document.getElementById('previewText').textContent = 'Default style applied.';
+    generateBtn.disabled = false;
+    showToast('⚠️ Using default style', true);
+  }
+  analyzeBtn.classList.remove('loading'); analyzeBtn.disabled = false;
+});
+
+// ===== GENERATE =====
+generateBtn.addEventListener('click', async () => {
+  const text = document.getElementById('assignmentText').value.trim();
+  if (!text) { showToast('⚠️ Paste your text first!', true); return; }
+  generateBtn.classList.add('loading'); generateBtn.disabled = true;
+  let finalText = text;
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514", max_tokens: 1000,
+        messages: [{ role: "user", content: `Return ONLY JSON. Add very subtle natural handwriting variations, keep all meaning and paragraph breaks identical. Return: {"processedText":"..."}\n\nText: "${text.substring(0,1200)}"` }]
+      })
+    });
+    const d = await res.json();
+    finalText = JSON.parse(d.content.map(b=>b.text||'').join('').replace(/```json|```/g,'').trim()).processedText || text;
+  } catch(e) {}
+  distributeText(finalText);
+  generateBtn.classList.remove('loading'); generateBtn.disabled = false;
+});
+
+// ===== DISTRIBUTE TEXT ACROSS PAGES =====
+function distributeText(text) {
+  const fs = parseInt(document.getElementById('fontSize').value) || 20;
+  const lh = parseInt(document.getElementById('lineHeight').value) || 32;
+  const paperH = 1123 - 132;
+  const paperW = 794 - 190;
+  const cpl = Math.floor(paperW / (fs * 0.56));
+  const lpp = Math.floor(paperH / lh);
+  const cpp = cpl * lpp * 0.88; // 88% to avoid overflow
+
+  const paras = text.split('\n');
+  let pageTexts = [];
+  let cur = '';
+  let curLen = 0;
+
+  for (let p of paras) {
+    const lines = Math.ceil((p.length || 1) / cpl);
+    const chars = lines * cpl;
+    if (curLen + chars > cpp && cur.trim()) {
+      pageTexts.push(cur.trim());
+      cur = p + '\n';
+      curLen = chars;
+    } else {
+      cur += p + '\n';
+      curLen += chars;
+    }
+  }
+  if (cur.trim()) pageTexts.push(cur.trim());
+  if (!pageTexts.length) pageTexts = [text];
+
+  while (pages.length < pageTexts.length) addPage(false);
+
+  pageTexts.forEach((t, i) => {
+    pages[i].text = t;
+    const el = document.getElementById('pc-' + pages[i].id);
+    if (el) el.innerHTML = makeHandwrittenHTML(t);
+  });
+
+  for (let i = pageTexts.length; i < pages.length; i++) {
+    pages[i].text = '';
+    const el = document.getElementById('pc-' + pages[i].id);
+    if (el) el.innerHTML = emptyHTML();
+  }
+
+  renderThumbs();
+  updateCounter();
+  showToast('✅ Written on ' + pageTexts.length + ' page(s)!');
+}
+
+// ===== HTML FOR HANDWRITING =====
+function makeHandwrittenHTML(text) {
+  if (!text) return emptyHTML();
+  const tilt = parseFloat(document.getElementById('tiltRange').value) || 0;
+  const esc = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  if (tilt === 0) return `<div class="handwritten-output">${esc.replace(/\n/g,'<br>')}</div>`;
+  // tilt per word
+  const parts = esc.split(/(\n)/);
+  const out = parts.map(p => {
+    if (p === '\n') return '<br>';
+    return p.split(' ').map(w => {
+      if (!w) return ' ';
+      const r = ((Math.random()-.5)*tilt*2).toFixed(2);
+      return `<span style="display:inline-block;transform:rotate(${r}deg)">${w}</span>`;
+    }).join(' ');
+  }).join('');
+  return `<div class="handwritten-output">${out}</div>`;
+}
+
+function emptyHTML() {
+  return `<div class="paper-empty"><div style="font-size:38px">📝</div><div>This page is empty</div></div>`;
+}
+
+// ===== PAGE MANAGEMENT =====
+function addPage(scroll = true) {
+  const id = ++pidCounter;
+  pages.push({ id, text: '' });
+  renderPageDOM(id);
+  renderThumbs();
+  updateCounter();
+  if (scroll) setTimeout(() => { const pw = document.getElementById('pw-'+id); if (pw) pw.scrollIntoView({behavior:'smooth',block:'center'}); }, 120);
+  return id;
+}
+
+function renderPageDOM(id) {
+  const container = document.getElementById('pagesContainer');
+  const pNum = pages.findIndex(p=>p.id===id) + 1;
+  const div = document.createElement('div');
+  div.className = 'page-wrapper';
+  div.id = 'pw-' + id;
+  div.innerHTML = `
+    <div class="page-nav">
+      <span class="page-label-txt" id="plbl-${id}">Page ${pNum}</span>
+      <button class="page-nav-btn" onclick="prevPage(${id})">↑ Prev</button>
+      <button class="page-nav-btn" onclick="nextPage(${id})">Next ↓</button>
+      <button class="page-del-btn" onclick="delPageById(${id})">🗑</button>
+    </div>
+    <div class="a4-paper style-${curPageStyle} margin-${curMargin}" id="paper-${id}">
+      <div class="paper-lines"></div>
+      <div class="paper-margin"></div>
+      <div class="paper-holes">
+        <div class="hole" style="top:115px"></div>
+        <div class="hole" style="top:calc(50% - 10px)"></div>
+        <div class="hole" style="bottom:115px"></div>
+      </div>
+      <div class="paper-content" id="pc-${id}" contenteditable="true" spellcheck="false" onfocus="activePage=${id};highlightThumb(${id})" oninput="pages.find(p=>p.id===${id}).text=this.innerText">
+        ${emptyHTML()}
+      </div>
+      <div class="page-number" id="pn-${id}" style="display:${showPNums?'block':'none'}">— ${pNum} —</div>
+    </div>`;
+  applyPageStyle(div.querySelector('.a4-paper'), id);
+  container.appendChild(div);
+}
+
+function applyPageStyle(paper, id) {
+  const pc = paper.querySelector('.paper-content');
+  if (!pc) return;
+  pc.style.fontFamily = document.getElementById('fontStyle').value;
+  pc.style.fontSize = document.getElementById('fontSize').value + 'px';
+  pc.style.letterSpacing = document.getElementById('letterSpacing').value + 'px';
+  pc.style.lineHeight = document.getElementById('lineHeight').value + 'px';
+  pc.style.color = curInk;
+}
+
+function delPageById(id) {
+  if (pages.length <= 1) { showToast('⚠️ Cannot delete last page!', true); return; }
+  pages = pages.filter(p=>p.id!==id);
+  const pw = document.getElementById('pw-'+id);
+  if (pw) { pw.style.cssText += 'opacity:0;transform:scale(.95);transition:all .25s'; setTimeout(()=>pw.remove(),250); }
+  if (activePage === id) activePage = pages[0]?.id || null;
+  renumber(); renderThumbs(); updateCounter();
+  showToast('🗑 Page deleted');
+}
+
+function delCurPage() { delPageById(activePage || pages[pages.length-1]?.id); }
+function dupPage() {
+  const src = pages.find(p=>p.id===(activePage||pages[pages.length-1]?.id));
+  const newId = addPage(false);
+  if (src) {
+    setTimeout(()=>{
+      const el = document.getElementById('pc-'+newId);
+      if (el) el.innerHTML = makeHandwrittenHTML(src.text);
+      pages.find(p=>p.id===newId).text = src.text;
+      renderThumbs();
+    }, 60);
+  }
+  showToast('📋 Page duplicated!');
+}
+function clearCurPage() {
+  const id = activePage || pages[pages.length-1]?.id;
+  const el = document.getElementById('pc-'+id);
+  if (el) el.innerHTML = emptyHTML();
+  const pg = pages.find(p=>p.id===id);
+  if (pg) pg.text = '';
+  renderThumbs();
+  showToast('🗑 Page cleared');
+}
+
+function prevPage(id) { const i = pages.findIndex(p=>p.id===id); if (i>0) { const pw=document.getElementById('pw-'+pages[i-1].id); if(pw) pw.scrollIntoView({behavior:'smooth',block:'start'}); } }
+function nextPage(id) { const i = pages.findIndex(p=>p.id===id); if (i<pages.length-1) { const pw=document.getElementById('pw-'+pages[i+1].id); if(pw) pw.scrollIntoView({behavior:'smooth',block:'start'}); } }
+
+function renumber() {
+  pages.forEach((p,i)=>{
+    const pn = document.getElementById('pn-'+p.id); if(pn) pn.textContent=`— ${i+1} —`;
+    const lb = document.getElementById('plbl-'+p.id); if(lb) lb.textContent=`Page ${i+1}`;
+  });
+}
+
+function updateCounter() { const el=document.getElementById('pageCounter'); if(el) el.textContent=pages.length+(pages.length===1?' page':' pages'); }
+
+// ===== PAGE STYLE =====
+function setPageStyle(s, btn) {
+  curPageStyle = s;
+  document.querySelectorAll('.page-style-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  pages.forEach(p => {
+    const paper = document.getElementById('paper-'+p.id);
+    if (paper) { paper.className=`a4-paper style-${curPageStyle} margin-${curMargin}`; applyPageStyle(paper,p.id); }
+  });
+  renderThumbs();
+}
+
+function setMargin(m, btn) {
+  curMargin = m;
+  document.querySelectorAll('.margin-opt').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  pages.forEach(p => {
+    const paper = document.getElementById('paper-'+p.id);
+    if (paper) { paper.className=`a4-paper style-${curPageStyle} margin-${curMargin}`; applyPageStyle(paper,p.id); }
+  });
+}
+
+function setInk(c, btn) {
+  curInk = c;
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('active'));
+  btn.classList.add('active');
+  updateAllPages();
+}
+
+function setPageNums(show, btn) {
+  showPNums = show;
+  document.querySelectorAll('#panel-pages .margin-opt').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  pages.forEach(p=>{ const pn=document.getElementById('pn-'+p.id); if(pn) pn.style.display=show?'block':'none'; });
+}
+
+function updateAllPages() {
+  const fs=document.getElementById('fontSize').value;
+  const ls=document.getElementById('letterSpacing').value;
+  const lh=document.getElementById('lineHeight').value;
+  const ff=document.getElementById('fontStyle').value;
+  pages.forEach(p=>{
+    const pc=document.getElementById('pc-'+p.id);
+    if(!pc) return;
+    pc.style.fontFamily=ff; pc.style.fontSize=fs+'px';
+    pc.style.letterSpacing=ls+'px'; pc.style.lineHeight=lh+'px';
+    pc.style.color=curInk;
+  });
+}
+
+// ===== THUMBNAILS =====
+function renderThumbs() {
+  const c = document.getElementById('thumbsContainer');
+  c.innerHTML = '';
+  const bgMap = {ruled:'#fdf8f0',plain:'#fdf8f0',grid:'#fdf8f0',dotted:'#fdf8f0',yellow:'#fef9c3',dark:'#1e2030'};
+  const txtClr = curPageStyle === 'dark' ? '#c8d8f0' : '#1a1a2e';
+  pages.forEach((p,i)=>{
+    const d = document.createElement('div');
+    d.className = 'thumb-item' + (p.id === activePage ? ' current' : '');
+    d.id = 'thumb-'+p.id;
+    d.innerHTML = `
+      <div class="thumb-mini" style="background:${bgMap[curPageStyle]||'#fdf8f0'}"></div>
+      <div>
+        <div style="font-size:11px;font-weight:700">Page ${i+1}</div>
+        <div style="font-size:10px;color:var(--muted);font-family:'Syne Mono',monospace">${p.text?p.text.substring(0,30)+(p.text.length>30?'…':''):'Empty'}</div>
+      </div>`;
+    d.onclick = () => {
+      const pw = document.getElementById('pw-'+p.id);
+      if (pw) { pw.scrollIntoView({behavior:'smooth',block:'start'}); activePage=p.id; highlightThumb(p.id); }
+    };
+    c.appendChild(d);
+  });
+}
+
+function highlightThumb(id) {
+  document.querySelectorAll('.thumb-item').forEach(t=>t.classList.remove('current'));
+  const t = document.getElementById('thumb-'+id);
+  if (t) t.classList.add('current');
+}
+
+// ===== SLIDERS =====
+function onSlider(valId, el, unit) { document.getElementById(valId).textContent = el.value + unit; }
+
+// ===== TOAST =====
+function showToast(msg, err=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className='toast'+(err?' error':'');
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+</body>
+</html>
